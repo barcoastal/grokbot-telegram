@@ -21,6 +21,10 @@ export type SendMessageResult =
     ambiguous?: boolean;
   };
 
+export type GetFileResult =
+  | { ok: true; filePath: string | null; fileSize: number | null }
+  | { ok: false; description: string; status: number };
+
 export type CallResult = { ok: true } | { ok: false; description: string; status: number };
 
 export interface TelegramClient {
@@ -38,6 +42,8 @@ export interface TelegramClient {
     message_id: number;
     emoji: string | null;
   }): Promise<CallResult>;
+  /** Bot API getFile: metadata for a file_id. Never returns or logs the download URL. */
+  getFile(fileId: string): Promise<GetFileResult>;
   /** Private chats only. Empty text shows Telegram's "Thinking…" placeholder for up to 30 seconds. */
   sendMessageDraft(input: {
     chat_id: string;
@@ -55,7 +61,7 @@ export function telegramMethodUrl(token: string, method: string): string | null 
 
 interface TelegramOk {
   ok: true;
-  result?: { message_id?: number };
+  result?: { message_id?: number; file_path?: string; file_size?: number };
 }
 
 interface TelegramErr {
@@ -167,6 +173,23 @@ export function createTelegramClient(options: {
         reaction: input.emoji === null ? [] : [{ type: "emoji", emoji: input.emoji }],
         is_big: false,
       });
+    },
+    async getFile(fileId) {
+      if (!/^[A-Za-z0-9_-]{1,256}$/.test(fileId)) return { ok: false, description: "bad_file_id", status: 0 };
+      const result = await call("getFile", { file_id: fileId });
+      if ("error" in result) return { ok: false, description: result.error, status: 0 };
+      const data = result.json as TelegramOk | TelegramErr | null;
+      if (result.response.ok && data && data.ok === true) {
+        const path = data.result?.file_path;
+        const size = data.result?.file_size;
+        return {
+          ok: true,
+          filePath: typeof path === "string" && /^[A-Za-z0-9_./-]{1,512}$/.test(path) && !path.includes("..") ? path : null,
+          fileSize: typeof size === "number" ? size : null,
+        };
+      }
+      const description = data && data.ok === false && data.description ? data.description : "telegram_error";
+      return { ok: false, description: description.slice(0, 200), status: result.response.status };
     },
     async sendMessageDraft(input) {
       // chat_id is documented as Integer here, not "Integer or String".

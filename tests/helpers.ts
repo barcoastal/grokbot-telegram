@@ -68,6 +68,10 @@ export function defaultResponse(call: RecordedCall, count: number): Response {
   if (url.includes("api.telegram.org") && /\/(sendChatAction|setMessageReaction|sendMessageDraft)$/.test(url)) {
     return Response.json({ ok: true, result: true });
   }
+  if (url.includes("api.telegram.org") && url.endsWith("/getFile")) {
+    const fileId = (call.body as { file_id?: string } | null)?.file_id ?? "x";
+    return Response.json({ ok: true, result: { file_id: fileId, file_path: `files/${fileId}.bin`, file_size: 1234 } });
+  }
   if (url.includes("api.telegram.org") && url.endsWith("/sendMessage")) {
     return Response.json({ ok: true, result: { message_id: 70 + count } });
   }

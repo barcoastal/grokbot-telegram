@@ -4,6 +4,7 @@ import { secretsEqual } from "./crypto.js";
 import { safeErrorMessage } from "./log.js";
 import { runInBackground, type AppDeps } from "./deps.js";
 import { forwardToGrok } from "./grok.js";
+import { resolveAttachments } from "./media.js";
 import { json, readLimitedBody } from "./http.js";
 import { buildWakeEvent, toContextMessage } from "./payload.js";
 import { MESSAGE_CLAIM_TTL_MS, rateChatKey, rateUserKey, scopeKey } from "./store.js";
@@ -278,6 +279,20 @@ async function deliverWake(
     });
     // Telegram clears typing when the bot posts.
     await deps.typing.touch(session.scopeKey, null).catch(() => undefined);
+  }
+  if (wake.message.attachments.length > 0) {
+    try {
+      wake.message.attachments = await resolveAttachments(deps.telegram, wake.message.attachments);
+    } catch {
+      // Attachment lookup is best effort; the wake still goes out with file_ids.
+    }
+    deps.log({
+      event: "attachments",
+      update_id: wake.update_id,
+      chat_id: chatId,
+      kinds: wake.message.attachments.map((item) => item.kind).join(","),
+      downloadable: wake.message.attachments.filter((item) => item.downloadable).length,
+    });
   }
   const forwarded = await forwardToGrok(deps.config, wake, deps.fetchImpl);
   deps.log({

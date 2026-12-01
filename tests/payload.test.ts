@@ -37,7 +37,7 @@ describe("untrusted content in the wake", () => {
     expect(dm?.from?.first_name?.startsWith("Ada Lovelace")).toBe(true);
     expect(dm?.from?.first_name?.length).toBeLessThanOrEqual(64);
     const group = payloads.find((item) => item.chat.type === "supergroup");
-    expect(group?.short_term[0]?.text.length).toBe(1000);
+    expect(group?.short_term[0]?.text.length).toBe(3004);
   });
 
   it("never splits a surrogate pair when truncating", () => {

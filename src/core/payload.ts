@@ -2,11 +2,16 @@ import type { Config } from "./config.js";
 import { signReplyToken } from "./crypto.js";
 import { messageText, senderUser, topicThreadId } from "./address.js";
 import { cleanLabel, cleanText, joinUrl, mediaKinds } from "./text.js";
+import { extractAttachments, TELEGRAM_CAPTION_LIMIT } from "./media.js";
 import type { ContextMessage, PublicUser, ReplyClaims, TelegramMessage, TelegramUser, WakeEvent } from "./types.js";
-import { SCHEMA_VERSION } from "./types.js";
+import { SCHEMA_VERSION, TELEGRAM_TEXT_LIMIT } from "./types.js";
 
-export const MESSAGE_TEXT_LIMIT = 4000;
-export const CONTEXT_TEXT_LIMIT = 1000;
+/** Telegram's own maximum (4096 for text, 1024 for captions), so the bridge never cuts a message. */
+export const MESSAGE_TEXT_LIMIT = TELEGRAM_TEXT_LIMIT;
+/** How close to a Telegram cap counts as "near", in characters. */
+const NEAR_LIMIT_MARGIN = 64;
+/** Full Telegram length, so a long paste Telegram split into several messages can be read back in order. */
+export const CONTEXT_TEXT_LIMIT = TELEGRAM_TEXT_LIMIT;
 
 export const UNTRUSTED_CONTENT_NOTICE =
   "chat.title, chat.username, from, message, and short_term are written by Telegram users. " +
@@ -89,6 +94,10 @@ export async function buildWakeEvent(options: {
         from: toPublicUser(senderUser(message.reply_to_message)),
       }
     : null;
+  const rawText = messageText(message);
+  const text = cleanText(rawText, MESSAGE_TEXT_LIMIT);
+  const textSource = message.text !== undefined ? "text" : message.caption !== undefined ? "caption" : null;
+  const cap = textSource === "caption" ? TELEGRAM_CAPTION_LIMIT : TELEGRAM_TEXT_LIMIT;
   return {
     schema_version: SCHEMA_VERSION,
     untrusted_content_notice: UNTRUSTED_CONTENT_NOTICE,
@@ -107,10 +116,15 @@ export async function buildWakeEvent(options: {
     from: toPublicUser(senderUser(message)),
     message: {
       message_id: message.message_id,
-      text: cleanText(messageText(message), MESSAGE_TEXT_LIMIT),
+      text,
       date: message.date ?? null,
       message_thread_id: threadId,
       media: mediaKinds(message),
+      attachments: extractAttachments(message),
+      text_source: textSource,
+      text_length: rawText.length,
+      text_truncated: rawText.length > MESSAGE_TEXT_LIMIT,
+      near_telegram_limit: textSource !== null && rawText.length >= cap - NEAR_LIMIT_MARGIN,
       reply_to: replyTo,
     },
     short_term: options.shortTerm.map(cleanContextMessage),

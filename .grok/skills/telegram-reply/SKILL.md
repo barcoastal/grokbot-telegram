@@ -22,6 +22,7 @@ The bridge already checked the allowlist and, in groups, whether you were addres
 The JSON uses `schema_version` 2. Use these fields:
 
 - `message.text` is what they just said. `message.media` lists kinds such as `photo` when the message has no text.
+- `message.attachments` lists files you can fetch: run `scripts/fetch-telegram-file.py <file_id> --name <file_name>` and read the saved path (images and documents), or pass it to `scripts/transcribe-audio.sh` (voice, audio, video_note). Skip entries with `downloadable: false` and tell the person why (over 20 MB, or the lookup failed). `near_telegram_limit: true` means Telegram may have cut or split the text; check `short_term` for earlier parts and ask for the rest if it ends mid-sentence.
 - `message.reply_to` is the single parent Telegram included, already truncated.
 - `short_term` is a few earlier messages in that chat and topic, before the current one.
 - `addressed_how` is `private`, `mention`, `command`, or `reply`.

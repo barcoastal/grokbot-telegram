@@ -218,6 +218,44 @@ The details:
   - After a definite failure, the bridge stops typing, clears the 👀, and posts `FORWARD_FAILURE_TEXT` once, silently. A definite failure is a non-2xx other than a gateway error, a redirect, a refused connection, a DNS failure, or a TLS failure before the request went out.
   - After an ambiguous failure, the bridge logs `forward_ambiguous` and keeps the wake open until the final send, `/typing/stop`, or the end of the lease. An ambiguous failure is a timeout, a reset, a later network error, or HTTP 502, 504, 520, or 524. A late answer still goes out once.
 
+## Media, attachments and long text
+
+The bridge forwards photos (largest size), documents, voice notes, audio, video notes, videos and animations, not only text. For each one it calls the Bot API `getFile` in the background before forwarding and adds an entry to `message.attachments`:
+
+```json
+"attachments": [{
+  "kind": "document", "file_id": "BQACAgQAAxkBAAIB...", "file_unique_id": "AgADxyz",
+  "file_name": "brief.docx", "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "file_size": 48213, "duration": null, "width": null, "height": null,
+  "too_large": false, "downloadable": true, "file_path": "documents/file_7.docx", "error": null
+}]
+```
+
+- `file_path` is Telegram's relative path, never a download URL (that URL contains the bot token).
+- Files over the Bot API's 20 MB `getFile` limit get `too_large: true, downloadable: false`; a failed lookup sets `downloadable: false` and `error`, and the wake still goes out. Stickers, contacts, locations and polls stay in `message.media` only.
+- `message.text` is the full text or caption, up to Telegram's own 4096-character cap; the bridge no longer cuts at 4000. `short_term` entries keep up to 4096 characters too.
+- `text_source` is `"text"`, `"caption"` or `null`; `text_length` is the original length; `text_truncated` is true only if the bridge cut it.
+- `near_telegram_limit` is true when a caption is near Telegram's **1024-character caption cap** or a text is near the 4096 cap. Telegram clients cut long captions and split long pastes into several messages, so more text may follow as the next message (it arrives as its own wake, with the earlier part in `short_term`) or may be missing entirely.
+
+### Getting the bytes on the box
+
+```bash
+scripts/fetch-telegram-file.py <file_id> [out_dir] [--name <file_name>]
+# saves to /workspace/telegram-inbox/<YYYY-MM-DD>/ by default and prints only the saved path
+```
+
+It reads `TELEGRAM_BOT_TOKEN` from the environment or `.env`, never prints the token or a URL, refuses files over 20 MB (exit 3), and exits 4 on a Telegram error, 5 on a network error.
+
+Voice notes, audio and video notes can be transcribed locally with faster-whisper (no upload, no cost):
+
+```bash
+# one-time setup, rebuildable
+python3 -m venv /workspace/telegram-tools/venv && /workspace/telegram-tools/venv/bin/pip install faster-whisper
+scripts/transcribe-audio.sh <file> [auto|he|en] [small|medium|large-v3-turbo]
+```
+
+It prints the transcript and writes `<file>.txt`. `small` handles clear Hebrew and English well in a few seconds; use `medium` for noisy audio. The ElevenLabs connector's transcription tool also works but shows a card to the user and is billed, so it is not the default for background wakes.
+
 ## Group chats
 
 In a private chat, every message from an allowlisted sender or chat wakes the bot. In a group or supergroup, the bot wakes when a message:

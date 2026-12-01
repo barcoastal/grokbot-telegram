@@ -145,7 +145,7 @@ describe("webhook ingress", () => {
     expect(payload.schema_version).toBe(2);
     expect(payload.idempotency_key).toBe("9");
     expect(payload.addressed_how).toBe("private");
-    expect(payload.message.reply_to?.text.length).toBe(4000);
+    expect(payload.message.reply_to?.text.length).toBe(4096);
     expect(payload.reply.send_url).toBe("https://bridge.example/send");
     expect(payload.reply.typing_stop_url).toBe("https://bridge.example/typing/stop");
     expect(payload.reply.heartbeat_url).toBe("https://bridge.example/typing/heartbeat");

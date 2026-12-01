@@ -131,10 +131,44 @@ export interface WakeEvent {
     date: number | null;
     message_thread_id: number | null;
     media: string[];
+    /** Files on the message the assistant can fetch by file_id (photo, document, voice, audio, video_note, video, animation). */
+    attachments: WakeAttachment[];
+    /** "text" for a plain message, "caption" when the text is a media caption, null when there is none. */
+    text_source: "text" | "caption" | null;
+    /** Length of the original text or caption before cleaning, in UTF-16 units. */
+    text_length: number;
+    /** True only if this bridge had to cut the text (it never should below Telegram's own 4096 limit). */
+    text_truncated: boolean;
+    /**
+     * True when the caption is at or near Telegram's 1024-character caption cap, or the
+     * text is at or near the 4096-character message cap. Telegram clients cut or split
+     * longer input, so more text may follow in the next message or be missing.
+     */
+    near_telegram_limit: boolean;
     reply_to: ReplyTo | null;
   };
   short_term: ContextMessage[];
   reply: WakeReply;
+}
+
+export interface WakeAttachment {
+  kind: "photo" | "document" | "voice" | "audio" | "video_note" | "video" | "animation";
+  file_id: string;
+  file_unique_id: string | null;
+  /** Untrusted, set by the sender. */
+  file_name: string | null;
+  mime_type: string | null;
+  file_size: number | null;
+  duration: number | null;
+  width: number | null;
+  height: number | null;
+  /** Over the Bot API's 20 MB getFile limit; the bytes cannot be fetched by the bot. */
+  too_large: boolean;
+  /** getFile succeeded (or was not needed) and the file is within limits. */
+  downloadable: boolean;
+  /** Telegram's relative file_path from getFile (valid about an hour). Never a URL: those contain the bot token. */
+  file_path: string | null;
+  error: string | null;
 }
 
 /** One wake inside a chat (and forum topic). Typing runs while a scope has any wake. */

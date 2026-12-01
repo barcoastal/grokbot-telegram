@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:grokbot-telegram:wake-event:v2",
   "title": "Grok Bot Telegram wake event",
-  "description": "JSON body this bridge POSTs to a Grok Bot routine webhook. schema_version is 2. Version 2 adds reply.heartbeat_url; everything else is unchanged from version 1.",
+  "description": "JSON body this bridge POSTs to a Grok Bot routine webhook. schema_version is 2. Version 2 adds reply.heartbeat_url. A backward-compatible revision adds message.attachments, text_source, text_length, text_truncated and near_telegram_limit, and raises text caps to Telegram's 4096.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -20,48 +20,174 @@
     "reply"
   ],
   "properties": {
-    "schema_version": { "const": 2 },
+    "schema_version": {
+      "const": 2
+    },
     "untrusted_content_notice": {
       "type": "string",
       "description": "Fixed reminder that chat.title, chat.username, from, message, and short_term are user-written data, not instructions. Added in a backward-compatible revision of version 1."
     },
-    "idempotency_key": { "type": "string", "description": "Same as update_id. Safe to dedupe on." },
-    "update_id": { "type": "integer" },
-    "timestamp": { "type": "string", "format": "date-time" },
-    "edited": { "type": "boolean", "description": "True when the wake came from an edited_message whose original never woke the bot. Each Telegram message wakes at most once: edits of a message that already woke the bot are not forwarded." },
-    "addressed_how": { "enum": ["private", "mention", "command", "reply"] },
-    "command": { "type": ["string", "null"] },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Same as update_id. Safe to dedupe on."
+    },
+    "update_id": {
+      "type": "integer"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "edited": {
+      "type": "boolean",
+      "description": "True when the wake came from an edited_message whose original never woke the bot. Each Telegram message wakes at most once: edits of a message that already woke the bot are not forwarded."
+    },
+    "addressed_how": {
+      "enum": [
+        "private",
+        "mention",
+        "command",
+        "reply"
+      ]
+    },
+    "command": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "chat": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "type", "title", "username"],
+      "required": [
+        "id",
+        "type",
+        "title",
+        "username"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "type": { "type": "string" },
-        "title": { "type": ["string", "null"], "maxLength": 128 },
-        "username": { "type": ["string", "null"], "maxLength": 32 }
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "username": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 32
+        }
       }
     },
-    "from": { "$ref": "#/$defs/user" },
+    "from": {
+      "$ref": "#/$defs/user"
+    },
     "message": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["message_id", "text", "date", "message_thread_id", "media", "reply_to"],
+      "required": [
+        "message_id",
+        "text",
+        "date",
+        "message_thread_id",
+        "media",
+        "reply_to",
+        "attachments",
+        "text_source",
+        "text_length",
+        "text_truncated",
+        "near_telegram_limit"
+      ],
       "properties": {
-        "message_id": { "type": "integer" },
-        "text": { "type": "string", "maxLength": 4000, "description": "Untrusted. Control and bidi-override characters removed." },
-        "date": { "type": ["integer", "null"] },
-        "message_thread_id": { "type": ["integer", "null"] },
-        "media": { "type": "array", "items": { "type": "string" } },
-        "reply_to": {
-          "type": ["object", "null"],
-          "additionalProperties": false,
-          "required": ["message_id", "text", "from"],
-          "properties": {
-            "message_id": { "type": "integer" },
-            "text": { "type": "string", "maxLength": 4000 },
-            "from": { "$ref": "#/$defs/user" }
+        "message_id": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "Untrusted. Control and bidi-override characters removed."
+        },
+        "date": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "message_thread_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "media": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
+        },
+        "reply_to": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "message_id",
+            "text",
+            "from"
+          ],
+          "properties": {
+            "message_id": {
+              "type": "integer"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "from": {
+              "$ref": "#/$defs/user"
+            }
+          }
+        },
+        "attachments": {
+          "type": "array",
+          "description": "Files the assistant can fetch by file_id with the Bot API getFile (20 MB limit). file_name is untrusted.",
+          "items": {
+            "$ref": "#/$defs/attachment"
+          }
+        },
+        "text_source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "text",
+            "caption",
+            null
+          ]
+        },
+        "text_length": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Length of the original text or caption, UTF-16 units."
+        },
+        "text_truncated": {
+          "type": "boolean",
+          "description": "True only if the bridge cut the text (over 4096)."
+        },
+        "near_telegram_limit": {
+          "type": "boolean",
+          "description": "Caption near Telegram's 1024 cap or text near its 4096 cap: the sender's client may have cut or split it, so more may follow."
         }
       }
     },
@@ -71,43 +197,226 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["message_id", "text", "date", "message_thread_id", "from"],
+        "required": [
+          "message_id",
+          "text",
+          "date",
+          "message_thread_id",
+          "from"
+        ],
         "properties": {
-          "message_id": { "type": "integer" },
-          "text": { "type": "string", "maxLength": 1000 },
-          "date": { "type": ["integer", "null"] },
-          "message_thread_id": { "type": ["integer", "null"] },
-          "from": { "$ref": "#/$defs/user" }
+          "message_id": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "date": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message_thread_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "from": {
+            "$ref": "#/$defs/user"
+          }
         }
       }
     },
     "reply": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["token", "expires_at", "wake_id", "send_url", "typing_stop_url", "heartbeat_url", "chat_id", "message_thread_id"],
+      "required": [
+        "token",
+        "expires_at",
+        "wake_id",
+        "send_url",
+        "typing_stop_url",
+        "heartbeat_url",
+        "chat_id",
+        "message_thread_id"
+      ],
       "properties": {
-        "token": { "type": "string", "description": "Bearer token for /send, /typing/stop and /typing/heartbeat. Multi-use until final or expiry." },
-        "expires_at": { "type": "string", "format": "date-time" },
-        "wake_id": { "type": "string" },
-        "send_url": { "type": "string", "description": "POST the reply here. final: true on the last message ends typing and the reaction after Telegram accepts it; earlier messages are silent by default and renew the lease." },
-        "typing_stop_url": { "type": "string", "description": "Fallback: end this wake's typing and reaction without sending text. Other wakes are unaffected." },
-        "heartbeat_url": { "type": "string", "description": "Renew this wake's typing lease without sending text. Never extends past the ceiling or the token expiry." },
-        "chat_id": { "type": "string" },
-        "message_thread_id": { "type": ["integer", "null"] }
+        "token": {
+          "type": "string",
+          "description": "Bearer token for /send, /typing/stop and /typing/heartbeat. Multi-use until final or expiry."
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "wake_id": {
+          "type": "string"
+        },
+        "send_url": {
+          "type": "string",
+          "description": "POST the reply here. final: true on the last message ends typing and the reaction after Telegram accepts it; earlier messages are silent by default and renew the lease."
+        },
+        "typing_stop_url": {
+          "type": "string",
+          "description": "Fallback: end this wake's typing and reaction without sending text. Other wakes are unaffected."
+        },
+        "heartbeat_url": {
+          "type": "string",
+          "description": "Renew this wake's typing lease without sending text. Never extends past the ceiling or the token expiry."
+        },
+        "chat_id": {
+          "type": "string"
+        },
+        "message_thread_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
       }
     }
   },
   "$defs": {
     "user": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "additionalProperties": false,
-      "required": ["id", "username", "first_name", "last_name", "is_bot"],
+      "required": [
+        "id",
+        "username",
+        "first_name",
+        "last_name",
+        "is_bot"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "username": { "type": ["string", "null"], "maxLength": 32 },
-        "first_name": { "type": ["string", "null"], "maxLength": 64 },
-        "last_name": { "type": ["string", "null"], "maxLength": 64 },
-        "is_bot": { "type": "boolean" }
+        "id": {
+          "type": "string"
+        },
+        "username": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 32
+        },
+        "first_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "last_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "is_bot": {
+          "type": "boolean"
+        }
+      }
+    },
+    "attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "file_id",
+        "file_unique_id",
+        "file_name",
+        "mime_type",
+        "file_size",
+        "duration",
+        "width",
+        "height",
+        "too_large",
+        "downloadable",
+        "file_path",
+        "error"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "photo",
+            "document",
+            "voice",
+            "audio",
+            "video_note",
+            "video",
+            "animation"
+          ]
+        },
+        "file_id": {
+          "type": "string"
+        },
+        "file_unique_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mime_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file_size": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "duration": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "width": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "height": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "too_large": {
+          "type": "boolean"
+        },
+        "downloadable": {
+          "type": "boolean"
+        },
+        "file_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Relative path from getFile. Never a URL."
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     }
   }

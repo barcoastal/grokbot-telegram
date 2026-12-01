@@ -69,7 +69,7 @@ describe("context on retries and from older versions", () => {
   it("re-cleans context stored before sanitizing existed", async () => {
     const store = new MemoryStore();
     const legacy: ContextMessage = {
-      message_id: 1, text: `x‮y${"z".repeat(3000)}`, date: 1_700_000_000, message_thread_id: null,
+      message_id: 1, text: `x‮y${"z".repeat(5000)}`, date: 1_700_000_000, message_thread_id: null,
       from: { id: "7", username: null, first_name: "A\u0007B", last_name: null, is_bot: false },
     };
     await store.pushContext(scopeKey("42", null), legacy, 10);
@@ -82,7 +82,7 @@ describe("context on retries and from older versions", () => {
     await postUpdate(deps, tasks, dmUpdate("hello", 6));
     const wake = mock.calls.find((call) => call.url.startsWith("https://grok.example/hook"))?.body as WakeEvent;
     expect(wake.short_term[0]?.text.startsWith("xyz")).toBe(true);
-    expect(wake.short_term[0]?.text.length).toBe(1000);
+    expect(wake.short_term[0]?.text.length).toBe(4096);
     expect(wake.short_term[0]?.from?.first_name).toBe("AB");
   });
 });
